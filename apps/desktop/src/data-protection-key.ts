@@ -1,0 +1,5 @@
+import { randomBytes } from "node:crypto";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { safeStorage } from "electron";
+export async function resolveDataProtectionKey(userDataDir:string){const path=join(userDataDir,"data-protection-key.bin");if(!safeStorage.isEncryptionAvailable()){if(!process.env.ELECTRON_RUN_AS_NODE&&process.env.NODE_ENV!=="development")throw new Error("DATA_PROTECTION_SECURE_STORAGE_UNAVAILABLE");const dev=process.env.TM_DEV_DATA_PROTECTION_KEY?.trim();if(dev){const b=Buffer.from(dev,"base64");if(b.length===32)return dev;}throw new Error("DATA_PROTECTION_SECURE_STORAGE_UNAVAILABLE");}try{const encrypted=await readFile(path),value=safeStorage.decryptString(encrypted),b=Buffer.from(value,"base64");if(b.length!==32)throw new Error("DATA_PROTECTION_KEY_INVALID");return value;}catch(error:any){if(error?.code!=="ENOENT")throw error;const value=randomBytes(32).toString("base64");await writeFile(path,safeStorage.encryptString(value),{mode:0o600});return value;}}

@@ -1,0 +1,5 @@
+{
+  "controlServiceUrl": "https://license.example.com",
+  "licensePublicKeyPem": "-----BEGIN PUBLIC KEY-----\nREPLACE_WITH_LICENSE_PUBLIC_KEY\n-----END PUBLIC KEY-----\n",
+  "updatePublicKeyPem": "-----BEGIN PUBLIC KEY-----\nREPLACE_WITH_UPDATE_PUBLIC_KEY\n-----END PUBLIC KEY-----\n"
+}

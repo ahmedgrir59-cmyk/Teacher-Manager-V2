@@ -1,0 +1,31 @@
+appId: com.teachermanager.desktop
+productName: Teacher Manager
+asar: true
+directories:
+  output: release-out
+files:
+  - apps/desktop/dist/**/*
+  - apps/api/dist/**/*
+  - packages/shared/dist/**/*
+  - packages/domain/dist/**/*
+extraResources:
+  - from: apps/web/dist
+    to: renderer
+  - from: apps/api/prisma/migrations
+    to: migrations
+  - from: release/trust-config.json
+    to: trust-config.json
+  - from: native/security-core/target/release/teacher-manager-security-core.exe
+    to: security-core/teacher-manager-security-core.exe
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  artifactName: Teacher-Manager-${version}-Setup.${ext}
+nsis:
+  oneClick: true
+  perMachine: false
+  allowElevation: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  deleteAppDataOnUninstall: false

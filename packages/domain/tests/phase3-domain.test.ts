@@ -1,0 +1,10 @@
+import { describe, expect, it } from "vitest";
+import { canMutateAtPlace, canViewEntityAtPlace, commitPlaceSwitch, computeStudentServiceState, filterPermissionScopedGroups, gradeLevelsForEducationStage, initialActivePlaceState, isGradeLevelForEducationStage, minutesOverlap, startPlaceSwitch, timetableSaturdayOf } from "../src/index.js";
+describe("Phase 3 domain contracts",()=>{
+ it("keeps cross-place authorized reads separate from active-place mutations",()=>{const auth={role:"ASSISTANT" as const,permissions:["STUDENTS_VIEW","STUDENTS_UPDATE"] as const,accessiblePlaceIds:["a","b"],activePlaceId:"a"};expect(canViewEntityAtPlace(auth,"STUDENTS_VIEW","b")).toBe(true);expect(canMutateAtPlace(auth,"STUDENTS_UPDATE","b")).toBe(false);});
+ it("ignores stale place-switch commits",()=>{let s=startPlaceSwitch(initialActivePlaceState,"a");const stale=s.generation;s=startPlaceSwitch(s,"b");expect(commitPlaceSwitch(s,"a",stale).activePlaceId).toBeNull();expect(commitPlaceSwitch(s,"b",s.generation).activePlaceId).toBe("b");});
+ it("preserves paid, grace and pending boundaries",()=>{expect(computeStudentServiceState(20,20,10)).toBe("ACTIVE");expect(computeStudentServiceState(21,20,10)).toBe("GRACE");expect(computeStudentServiceState(31,20,10)).toBe("PENDING_PAYMENT");});
+ it("filters groups by canonical place and Arabic-normalized name",()=>{const groups=[{id:"1",name:"مجموعة أحمد",status:"ACTIVE" as const,place:{id:"a"}},{id:"2",name:"مجموعة علي",status:"ACTIVE" as const,place:{id:"b"}}];expect(filterPermissionScopedGroups(groups,{placeId:"a",status:"ACTIVE",name:" أحمد "}).map(x=>x.id)).toEqual(["1"]);});
+ it("detects timetable collisions and anchors the week on Saturday",()=>{expect(minutesOverlap(600,90,650,60)).toBe(true);expect(minutesOverlap(600,90,690,30)).toBe(false);expect(timetableSaturdayOf(new Date("2026-09-10T00:00:00Z")).getDay()).toBe(6);});
+ it("keeps education stage grades canonical",()=>{expect(gradeLevelsForEducationStage("PRIMARY")).toHaveLength(6);expect(isGradeLevelForEducationStage("PREPARATORY","الصف الثالث الإعدادي")).toBe(true);expect(isGradeLevelForEducationStage("SECONDARY","الصف الثالث الإعدادي")).toBe(false);});
+});

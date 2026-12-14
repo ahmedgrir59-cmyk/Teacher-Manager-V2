@@ -1,0 +1,840 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model LocalInstallation {
+  id             String   @id @default(uuid())
+  installationId String   @unique
+  schemaVersion  Int      @default(17)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model CommunicationMasterSetting {
+  id        String   @id
+  enabled   Boolean  @default(true)
+  version   Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model FoundationAuditEvent {
+  id        String   @id @default(uuid())
+  eventType String
+  payload   String
+  createdAt DateTime @default(now())
+  @@index([eventType, createdAt])
+}
+
+model User {
+  id                 String   @id @default(uuid())
+  email              String   @unique
+  displayName        String
+  role               String
+  status             String   @default("ACTIVE")
+  passwordHash       String
+  mustChangePassword Boolean  @default(false)
+  sessionVersion     Int      @default(1)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  placeAccesses      PlaceAccess[]
+  permissionGrants   PermissionGrant[]
+  sessions           LocalSession[]
+  shifts             WorkShift[]
+  taughtGroups       StudyGroup[] @relation("GroupTeacher")
+  auditEvents        AuditLog[] @relation("AuditActor")
+  cardExportBatches CardExportBatch[] @relation("CardExportActor")
+  collectedPayments Payment[] @relation("PaymentCollector")
+  reversedPayments Payment[] @relation("PaymentReverser")
+  queuedMessages GuardianMessageOutbox[] @relation("MessageCreator")
+}
+
+model Place {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  status      String   @default("ACTIVE")
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  accesses    PlaceAccess[]
+  shifts      WorkShift[]
+  students    Student[]
+  groups      StudyGroup[]
+  sessions    ScheduledSession[]
+  payments    Payment[]
+}
+
+model PlaceAccess {
+  userId    String
+  placeId   String
+  createdAt DateTime @default(now())
+  user      User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  place     Place @relation(fields: [placeId], references: [id], onDelete: Cascade)
+  @@id([userId, placeId])
+  @@index([placeId, userId])
+}
+
+model PermissionGrant {
+  userId        String
+  permissionKey String
+  createdAt     DateTime @default(now())
+  user          User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([userId, permissionKey])
+}
+
+model LocalSession {
+  id             String   @id @default(uuid())
+  userId         String
+  tokenHash      String   @unique
+  sessionVersion Int
+  expiresAt      DateTime
+  revokedAt      DateTime?
+  createdAt      DateTime @default(now())
+  user           User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, expiresAt])
+}
+
+model WorkShift {
+  id          String   @id @default(uuid())
+  userId      String
+  placeId     String
+  status      String   @default("OPEN")
+  openedAt    DateTime @default(now())
+  closedAt    DateTime?
+  closeReason String?
+  expectedCashMinor Int?
+  countedCashMinor Int?
+  cashDifferenceMinor Int?
+  cashSettledAt DateTime?
+  cashSettledByUserId String?
+  cashSettlementNote String?
+  payments    Payment[]
+  user        User  @relation(fields: [userId], references: [id])
+  place       Place @relation(fields: [placeId], references: [id])
+  @@index([userId, status])
+  @@index([placeId, openedAt])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  eventType  String
+  entityType String
+  entityId   String
+  placeId    String?
+  payload    String
+  createdAt  DateTime @default(now())
+  actor      User? @relation("AuditActor", fields: [actorId], references: [id])
+  @@index([entityType, entityId, createdAt])
+  @@index([actorId, createdAt])
+}
+
+model Student {
+  id             String   @id @default(uuid())
+  studentCode    String   @unique
+  fullName       String
+  normalizedName String
+  phone          String?
+  guardianName   String?
+  guardianPhone  String?
+  guardianEmail  String?
+  gradeLevel     String?
+  academicYear   String?
+  placeId        String
+  status         String   @default("ACTIVE")
+  serviceStatus  String   @default("PENDING_PAYMENT")
+  activationOrdinal Int   @unique
+  serviceSlotOrdinal Int? @unique
+  serviceSlotAssignedAt DateTime?
+  archiveReason  String?
+  archivedAt     DateTime?
+  version        Int      @default(1)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  place          Place @relation(fields: [placeId], references: [id])
+  memberships    GroupMembership[]
+  membershipPeriods GroupMembershipPeriod[]
+  attendanceRecords AttendanceRecord[]
+  gradeRecords   GradeRecord[]
+  cardCredential CardCredential?
+  cardExportItems CardExportItem[]
+  billingEnrollments StudentBillingEnrollment[]
+  billingCharges BillingCharge[]
+  payments Payment[]
+  guardianMessages GuardianMessageOutbox[]
+  @@index([placeId, status, fullName])
+  @@index([normalizedName])
+  @@index([guardianPhone])
+  @@index([guardianEmail])
+}
+
+model StudyGroup {
+  id             String   @id @default(uuid())
+  name           String
+  normalizedName String
+  subject        String?
+  educationStage String?
+  gradeLevel     String?
+  academicYear   String?
+  scheduleMode   String   @default("FLEXIBLE")
+  capacity       Int      @default(40)
+  status         String   @default("ACTIVE")
+  placeId        String
+  teacherUserId  String?
+  archiveReason  String?
+  archivedAt     DateTime?
+  version        Int      @default(1)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  place          Place @relation(fields: [placeId], references: [id])
+  teacher        User? @relation("GroupTeacher", fields: [teacherUserId], references: [id])
+  memberships    GroupMembership[]
+  membershipPeriods GroupMembershipPeriod[]
+  scheduleRules  GroupScheduleRule[]
+  sessions       ScheduledSession[]
+  assessments    Assessment[]
+  @@unique([placeId, normalizedName])
+  @@index([placeId, status])
+}
+
+model GroupMembership {
+  groupId    String
+  studentId  String
+  enrolledAt DateTime @default(now())
+  leftAt     DateTime?
+  group      StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  student    Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  @@id([groupId, studentId])
+  @@index([studentId, leftAt])
+}
+
+
+model GroupMembershipPeriod {
+  id         String   @id @default(uuid())
+  groupId    String
+  studentId  String
+  enrolledAt DateTime @default(now())
+  leftAt     DateTime?
+  group      StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  student    Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  @@index([groupId, enrolledAt, leftAt])
+  @@index([studentId, enrolledAt, leftAt])
+}
+
+model GroupScheduleRule {
+  id                String   @id @default(uuid())
+  groupId           String
+  title             String?
+  weekday           Int
+  localStartMinutes Int
+  durationMinutes   Int
+  startsOn          DateTime
+  endsOn            DateTime
+  status             String   @default("ACTIVE")
+  version            Int      @default(1)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  group              StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  sessions           ScheduledSession[]
+  @@index([groupId, status])
+  @@index([weekday, localStartMinutes])
+}
+
+model ScheduledSession {
+  id           String   @id @default(uuid())
+  groupId      String
+  placeId      String
+  sourceRuleId String?
+  title        String?
+  scheduledStart DateTime
+  scheduledEnd   DateTime
+  status       String   @default("SCHEDULED")
+  sessionType  String   @default("REGULAR")
+  cancelReason String?
+  version      Int      @default(1)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  group        StudyGroup @relation(fields: [groupId], references: [id])
+  place        Place @relation(fields: [placeId], references: [id])
+  sourceRule   GroupScheduleRule? @relation(fields: [sourceRuleId], references: [id])
+  attendanceRecords AttendanceRecord[]
+  billingCharges BillingCharge[] @relation("ChargeSourceSession")
+  @@index([scheduledStart, scheduledEnd])
+  @@index([groupId, scheduledStart])
+  @@index([placeId, scheduledStart])
+  @@unique([sourceRuleId, scheduledStart])
+}
+
+
+model AttendanceRecord {
+  id              String   @id @default(uuid())
+  sessionId       String
+  studentId       String
+  status          String   @default("PRESENT")
+  source          String
+  exceptional     Boolean  @default(false)
+  exceptionReason String?
+  idempotencyKey  String?
+  occurredAt      DateTime @default(now())
+  voidedAt        DateTime?
+  voidReason      String?
+  version         Int      @default(1)
+  session         ScheduledSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  student         Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  @@unique([sessionId, studentId])
+  @@index([studentId, occurredAt])
+  @@index([sessionId, occurredAt])
+}
+
+model AttendanceRequest {
+  id                 String   @id @default(uuid())
+  idempotencyKey     String   @unique
+  operation          String
+  sessionId          String
+  studentId          String
+  requestHash        String
+  attendanceRecordId String?
+  createdAt          DateTime @default(now())
+  @@index([sessionId, studentId])
+}
+
+model Assessment {
+  id             String   @id @default(uuid())
+  groupId        String
+  title          String
+  assessmentType String   @default("EXAM")
+  maxScore       Float
+  assessmentDate DateTime
+  status         String   @default("ACTIVE")
+  version        Int      @default(1)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  group          StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  records        GradeRecord[]
+  @@index([groupId, assessmentDate])
+}
+
+model GradeRecord {
+  id           String   @id @default(uuid())
+  assessmentId String
+  studentId    String
+  score        Float
+  note         String?
+  source       String   @default("MANUAL")
+  version      Int      @default(1)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  assessment   Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  student      Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  @@unique([assessmentId, studentId])
+  @@index([studentId, updatedAt])
+}
+
+model CardCredential {
+  id             String   @id @default(uuid())
+  studentId      String   @unique
+  publicCode     String   @unique
+  tokenHash      String   @unique
+  tokenValue     String
+  tokenCiphertext String?
+  status         String   @default("ACTIVE")
+  exportedAt     DateTime?
+  firstScannedAt DateTime?
+  lastScannedAt  DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  student        Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  exportItems    CardExportItem[]
+  @@index([exportedAt, firstScannedAt])
+}
+
+model CardExportBatch {
+  id              String   @id @default(uuid())
+  batchCode       String   @unique
+  itemCount       Int
+  createdByUserId String
+  createdAt       DateTime @default(now())
+  createdBy       User @relation("CardExportActor", fields: [createdByUserId], references: [id])
+  items           CardExportItem[]
+  @@index([createdAt])
+}
+
+model CardExportItem {
+  id           String   @id @default(uuid())
+  batchId      String
+  studentId    String
+  credentialId String
+  snapshotJson String
+  snapshotCiphertext String?
+  createdAt    DateTime @default(now())
+  batch        CardExportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  student      Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  credential   CardCredential @relation(fields: [credentialId], references: [id], onDelete: Cascade)
+  @@unique([batchId, studentId])
+  @@index([studentId, createdAt])
+}
+
+model BillingPlan {
+  id                            String   @id @default(uuid())
+  code                          String   @unique
+  name                          String
+  type                          String
+  amountMinor                   Int
+  currency                      String   @default("EGP")
+  intervalMonths                Int?
+  anchorDate                    DateTime?
+  firstDueDate                  DateTime?
+  monthlyDueDay                 Int?
+  gracePeriodDays               Int      @default(0)
+  termStart                     DateTime?
+  termEnd                       DateTime?
+  yearlyRenewalMonth            Int?
+  yearlyRenewalDay              Int?
+  customScheduleJson            String?
+  chargeOnPresence              Boolean  @default(true)
+  chargeExceptionalAttendance   Boolean  @default(false)
+  status                        String   @default("ACTIVE")
+  version                       Int      @default(1)
+  createdAt                     DateTime @default(now())
+  updatedAt                     DateTime @updatedAt
+  enrollments                   StudentBillingEnrollment[]
+  @@index([status, name])
+}
+
+model StudentBillingEnrollment {
+  id                  String   @id @default(uuid())
+  studentId           String
+  planId              String
+  state               String   @default("ACTIVE")
+  startDate           DateTime
+  generationStartDate DateTime
+  endDate             DateTime?
+  pauseReason         String?
+  endedReason         String?
+  version             Int      @default(1)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  student             Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  plan                BillingPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  charges             BillingCharge[]
+  @@index([studentId, state])
+  @@index([planId, state])
+}
+
+model GroupBillingPolicy {
+  id               String   @id @default(uuid())
+  groupId          String
+  planId           String
+  planSnapshotJson String
+  effectiveFrom    DateTime
+  effectiveTo      DateTime?
+  createdByUserId  String
+  version          Int      @default(1)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  @@index([groupId, effectiveFrom, effectiveTo])
+  @@index([planId])
+}
+
+model GroupStudentFeeOverride {
+  id              String   @id @default(uuid())
+  groupId         String
+  studentId       String
+  amountMinor     Int
+  kind            String   @default("SPECIAL_PRICE")
+  effectiveFrom   DateTime
+  effectiveTo     DateTime?
+  reason          String
+  createdByUserId String
+  createdShiftId  String?
+  endedReason     String?
+  endedByUserId   String?
+  endedShiftId    String?
+  version         Int      @default(1)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  @@index([groupId, studentId, effectiveFrom, effectiveTo])
+  @@index([studentId, effectiveFrom])
+  @@index([createdShiftId])
+  @@index([endedShiftId])
+}
+
+model BillingCharge {
+  id                   String   @id @default(uuid())
+  studentId            String
+  enrollmentId         String?
+  sourceSessionId      String?
+  groupId              String?
+  groupBillingPolicyId String?
+  groupFeeOverrideId   String?
+  sourceType           String
+  sourceKey       String   @unique
+  periodKey       String?
+  periodLabel     String?
+  description     String
+  amountMinor     Int
+  currency        String   @default("EGP")
+  dueDate         DateTime
+  graceDeadline   DateTime
+  status          String   @default("OPEN")
+  cancelledAt     DateTime?
+  cancelReason    String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  student         Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  enrollment      StudentBillingEnrollment? @relation(fields: [enrollmentId], references: [id], onDelete: SetNull)
+  sourceSession   ScheduledSession? @relation("ChargeSourceSession", fields: [sourceSessionId], references: [id], onDelete: SetNull)
+  adjustments     ChargeAdjustment[]
+  allocations     PaymentAllocation[]
+  @@index([studentId, status, dueDate])
+  @@index([enrollmentId, periodKey])
+  @@index([groupId, status, dueDate])
+  @@index([groupBillingPolicyId])
+  @@index([groupFeeOverrideId])
+}
+
+model ChargeAdjustment {
+  id          String   @id @default(uuid())
+  chargeId    String
+  amountMinor Int
+  reason      String
+  createdByUserId String
+  createdAt   DateTime @default(now())
+  charge      BillingCharge @relation(fields: [chargeId], references: [id], onDelete: Cascade)
+  @@index([chargeId, createdAt])
+}
+
+model Payment {
+  id                   String   @id @default(uuid())
+  studentId            String
+  placeId              String
+  shiftId              String
+  createdByUserId      String
+  reversedByUserId     String?
+  reversalShiftId      String?
+  receiptNumber        String   @unique
+  amountMinor          Int
+  currency             String   @default("EGP")
+  paymentMethod        String   @default("CASH")
+  status               String   @default("POSTED")
+  idempotencyKey       String   @unique
+  requestHash          String
+  note                 String?
+  occurredAt           DateTime @default(now())
+  reversedAt           DateTime?
+  reverseReason        String?
+  reverseIdempotencyKey String?  @unique
+  reverseRequestHash   String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  student              Student @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  place                Place @relation(fields: [placeId], references: [id], onDelete: Restrict)
+  shift                WorkShift @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+  collectedBy          User @relation("PaymentCollector", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  reversedBy           User? @relation("PaymentReverser", fields: [reversedByUserId], references: [id], onDelete: SetNull)
+  allocations          PaymentAllocation[]
+  @@index([studentId, occurredAt])
+  @@index([placeId, occurredAt])
+  @@index([shiftId, occurredAt])
+  @@index([reversalShiftId, reversedAt])
+}
+
+model PaymentAllocation {
+  id          String   @id @default(uuid())
+  paymentId   String
+  chargeId    String
+  amountMinor Int
+  status      String   @default("ACTIVE")
+  voidedAt    DateTime?
+  voidReason  String?
+  createdAt   DateTime @default(now())
+  payment     Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  charge      BillingCharge @relation(fields: [chargeId], references: [id], onDelete: Restrict)
+  @@unique([paymentId, chargeId])
+  @@index([chargeId, createdAt])
+}
+
+model FinanceTransaction {
+  id              String   @id @default(uuid())
+  studentId       String
+  placeId         String
+  shiftId         String?
+  createdByUserId String
+  transactionType String
+  referenceType   String
+  referenceId     String
+  amountMinor     Int
+  currency        String   @default("EGP")
+  occurredAt      DateTime @default(now())
+  metadataJson    String   @default("{}")
+  createdAt       DateTime @default(now())
+  @@index([studentId, occurredAt])
+  @@index([placeId, occurredAt])
+  @@index([referenceType, referenceId])
+}
+
+model FinanceActionEvent {
+  id                String   @id @default(uuid())
+  studentId         String
+  groupId           String
+  placeId           String
+  shiftId           String
+  createdByUserId   String
+  actionType        String
+  beforeKind        String?
+  beforeAmountMinor Int?
+  afterKind         String?
+  afterAmountMinor  Int?
+  reason            String
+  effectiveFrom     DateTime
+  referenceId       String?
+  occurredAt        DateTime @default(now())
+  createdAt         DateTime @default(now())
+  @@index([shiftId, occurredAt])
+  @@index([studentId, occurredAt])
+  @@index([groupId, occurredAt])
+  @@index([placeId, occurredAt])
+}
+
+model ReceiptSequence {
+  id           String @id
+  currentValue Int    @default(0)
+}
+
+model GuardianMessageOutbox {
+  id                 String   @id @default(uuid())
+  requestId          String
+  eventKey           String   @unique
+  requestFingerprint String
+  studentId          String?
+  createdByUserId    String
+  channel            String
+  messageType        String
+  recipientName      String?
+  destination        String
+  title              String?
+  body               String
+  payloadJson        String   @default("{}")
+  status             String   @default("PENDING")
+  attempts           Int      @default(0)
+  availableAt        DateTime @default(now())
+  lockedAt           DateTime?
+  lastError          String?
+  remoteMessageId    String?
+  relayMessageId     String?   @unique
+  relayStatus        String?
+  lastSyncedAt       DateTime?
+  sentAt             DateTime?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  student            Student? @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  createdBy          User @relation("MessageCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  @@index([requestId, createdAt])
+  @@index([status, availableAt])
+  @@index([studentId, createdAt])
+  @@index([relayStatus, lastSyncedAt])
+}
+
+
+
+model CommunicationChannelSetting {
+  channel   String   @id
+  enabled   Boolean  @default(true)
+  version   Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model CommunicationAutomationRule {
+  id              String   @id @default(uuid())
+  placeId         String
+  ruleType        String
+  name            String
+  enabled         Boolean  @default(false)
+  recipientType   String   @default("GUARDIAN")
+  bothRecipients  Boolean  @default(false)
+  titleTemplate   String?
+  bodyTemplate    String
+  createdByUserId String
+  version         Int      @default(1)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  channels        CommunicationAutomationRuleChannel[]
+  dispatches      CommunicationAutomationDispatch[]
+  @@unique([placeId, ruleType])
+  @@index([placeId, enabled, ruleType])
+}
+
+model CommunicationAutomationRuleChannel {
+  id        String   @id @default(uuid())
+  ruleId    String
+  channel   String
+  priority  Int
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  rule      CommunicationAutomationRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  @@unique([ruleId, channel])
+  @@unique([ruleId, priority])
+  @@index([ruleId, enabled, priority])
+}
+
+model CommunicationAutomationDispatch {
+  id                 String   @id @default(uuid())
+  eventKey           String   @unique
+  ruleId              String
+  ruleType            String
+  placeId             String
+  studentId           String
+  triggerRefId        String
+  triggerFingerprint  String
+  recipientType       String
+  renderedTitle       String?
+  renderedBody        String
+  payloadJson         String   @default("{}")
+  routingJson         String
+  createdByUserId     String
+  status              String   @default("ACTIVE")
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  completedAt         DateTime?
+  rule                CommunicationAutomationRule @relation(fields: [ruleId], references: [id], onDelete: Restrict)
+  attempts            CommunicationAutomationAttempt[]
+  @@index([placeId, createdAt])
+  @@index([ruleId, status, createdAt])
+  @@index([studentId, createdAt])
+  @@index([triggerRefId])
+}
+
+model CommunicationAutomationAttempt {
+  id              String   @id @default(uuid())
+  dispatchId      String
+  channel         String
+  priority        Int
+  status          String
+  outboxMessageId String?  @unique
+  error           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  dispatch        CommunicationAutomationDispatch @relation(fields: [dispatchId], references: [id], onDelete: Cascade)
+  @@unique([dispatchId, channel])
+  @@index([dispatchId, priority])
+  @@index([status, updatedAt])
+}
+
+model ReportSchedule {
+  id              String   @id @default(uuid())
+  placeId         String
+  name            String
+  enabled         Boolean  @default(true)
+  recurrence      String
+  localTimeMinutes Int
+  weekday         Int?
+  dayOfMonth      Int?
+  lookbackDays    Int      @default(7)
+  audienceType    String   @default("ALL_ACTIVE_STUDENTS")
+  recipientType   String   @default("GUARDIAN")
+  createdByUserId String
+  nextRunAt       DateTime
+  lastRunAt       DateTime?
+  version         Int      @default(1)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  students        ReportScheduleStudent[]
+  channels        ReportScheduleChannel[]
+  runs            ReportScheduleRun[]
+  @@index([placeId, enabled, nextRunAt])
+  @@index([placeId, createdAt])
+}
+
+model ReportScheduleStudent {
+  id         String   @id @default(uuid())
+  scheduleId String
+  studentId  String
+  createdAt  DateTime @default(now())
+  schedule   ReportSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  @@unique([scheduleId, studentId])
+  @@index([scheduleId])
+}
+
+model ReportScheduleChannel {
+  id         String   @id @default(uuid())
+  scheduleId String
+  channel    String
+  priority   Int
+  enabled    Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  schedule   ReportSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  @@unique([scheduleId, channel])
+  @@unique([scheduleId, priority])
+  @@index([scheduleId, enabled, priority])
+}
+
+model ReportScheduleRun {
+  id          String   @id @default(uuid())
+  runKey      String   @unique
+  scheduleId  String
+  placeId     String
+  runType     String
+  dueAt       DateTime
+  periodFrom  String
+  periodTo    String
+  createdByUserId String
+  status      String   @default("ACTIVE")
+  startedAt   DateTime @default(now())
+  completedAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  schedule    ReportSchedule @relation(fields: [scheduleId], references: [id], onDelete: Restrict)
+  deliveries  ReportScheduleDelivery[]
+  @@index([scheduleId, createdAt])
+  @@index([placeId, createdAt])
+  @@index([status, updatedAt])
+}
+
+model ReportScheduleDelivery {
+  id             String   @id @default(uuid())
+  runId          String
+  studentId      String
+  recipientType  String   @default("GUARDIAN")
+  routingJson    String
+  renderedTitle  String?
+  renderedBody   String?
+  status         String   @default("ACTIVE")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  completedAt    DateTime?
+  run            ReportScheduleRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  attempts       ReportScheduleAttempt[]
+  @@unique([runId, studentId, recipientType])
+  @@index([runId, status])
+  @@index([studentId, createdAt])
+}
+
+model ReportScheduleAttempt {
+  id              String   @id @default(uuid())
+  deliveryId      String
+  channel         String
+  priority        Int
+  status          String
+  outboxMessageId String?  @unique
+  error           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  delivery        ReportScheduleDelivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  @@unique([deliveryId, channel])
+  @@index([deliveryId, priority])
+  @@index([status, updatedAt])
+}
+
+model SystemSyncState {
+  key       String   @id
+  valueJson String   @default("{}")
+  updatedAt DateTime @updatedAt
+}

@@ -1,0 +1,11 @@
+import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { spawnSync } from "node:child_process";
+const root=resolve(".");const db=resolve("apps/control-service/prisma/control-validation.db");mkdirSync(resolve("apps/control-service/prisma"),{recursive:true});rmSync(db,{force:true});
+const env={...process.env,CONTROL_DATABASE_URL:`file:${db.replaceAll("\\","/")}`};
+const npmCli=process.env.npm_execpath??(process.platform==="win32"?join(dirname(process.execPath),"node_modules","npm","bin","npm-cli.js"):null);
+const command=process.platform==="win32"&&npmCli&&existsSync(npmCli)?process.execPath:(process.platform==="win32"?"npm.cmd":"npm");
+const args=process.platform==="win32"&&command===process.execPath?[npmCli,"run","db:migrate:deploy","--workspace","@teacher-manager/control-service"]:["run","db:migrate:deploy","--workspace","@teacher-manager/control-service"];
+const result=spawnSync(command,args,{cwd:root,env,stdio:"inherit",shell:false});
+if(result.error)console.error(`CONTROL_MIGRATE_TEST_RUNNER_ERROR: ${result.error.message}`);
+rmSync(db,{force:true});rmSync(`${db}-journal`,{force:true});process.exit(result.status??1);

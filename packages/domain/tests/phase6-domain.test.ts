@@ -1,0 +1,7 @@
+import { generateKeyPairSync, sign } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { canonicalizeUpdateManifest, relayMessageContentHash, validateSignedUpdateManifest } from "../src/index.js";
+describe("Phase 6 domain",()=>{
+  it("hashes relay payload deterministically",()=>{const a=relayMessageContentHash({eventKey:"e1",channel:"SMS",messageType:"NOTICE",destination:"010",recipientName:null,title:null,body:"hello",payload:{a:1}});const b=relayMessageContentHash({eventKey:"e1",channel:"SMS",messageType:"NOTICE",destination:"010",body:"hello",payload:{a:1}});expect(a).toBe(b);});
+  it("verifies signed update manifest and rejects modified hash",()=>{const {privateKey,publicKey}=generateKeyPairSync("ed25519");const manifest={version:"0.6.1",platform:"win32",arch:"x64",packageUrl:"https://example.invalid/u.zip",packageSha256:"a".repeat(64),mandatory:false,minimumVersion:null,publishedAt:new Date().toISOString()};const signatureBase64=sign(null,canonicalizeUpdateManifest(manifest),privateKey).toString("base64");const signed={manifest,keyId:"u",signatureBase64};expect(validateSignedUpdateManifest(signed,publicKey.export({type:"spki",format:"pem"}).toString()).version).toBe("0.6.1");expect(()=>validateSignedUpdateManifest({...signed,manifest:{...manifest,packageSha256:"b".repeat(64)}},publicKey.export({type:"spki",format:"pem"}).toString())).toThrow("UPDATE_SIGNATURE_INVALID");});
+});

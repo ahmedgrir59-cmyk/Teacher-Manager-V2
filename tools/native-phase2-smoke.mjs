@@ -1,0 +1,15 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { canAccessPlace, canMutateAtPlace, canUsePermission } from "../packages/domain/src/permissions/permission-scope.ts";
+import { commitPlaceSwitch, initialActivePlaceState, startPlaceSwitch } from "../packages/domain/src/active-place/active-place-model.ts";
+let passed=0;const check=async(name,fn)=>{await fn();passed++;console.log(`PASS ${name}`)};
+await check("owner permission model bypasses grant list",()=>{assert.equal(canUsePermission({role:"OWNER",permissions:[],accessiblePlaceIds:[],activePlaceId:"p1"},"PLACES_MANAGE"),true)});
+await check("assistant permissions are explicit",()=>{const a={role:"ASSISTANT",permissions:["STUDENTS_VIEW"],accessiblePlaceIds:["p1"],activePlaceId:"p1"};assert.equal(canUsePermission(a,"STUDENTS_VIEW"),true);assert.equal(canUsePermission(a,"PLACES_MANAGE"),false)});
+await check("assistant place access is server-side explicit",()=>{const a={role:"ASSISTANT",permissions:[],accessiblePlaceIds:["p1"],activePlaceId:null};assert.equal(canAccessPlace(a,"p1"),true);assert.equal(canAccessPlace(a,"p2"),false)});
+await check("operational mutation requires active place",()=>{const a={role:"ASSISTANT",permissions:["STUDENTS_UPDATE"],accessiblePlaceIds:["p1","p2"],activePlaceId:"p1"};assert.equal(canMutateAtPlace(a,"STUDENTS_UPDATE","p1"),true);assert.equal(canMutateAtPlace(a,"STUDENTS_UPDATE","p2"),false)});
+await check("active place commits only latest generation",()=>{let s=startPlaceSwitch(initialActivePlaceState,"p1");s=commitPlaceSwitch(s,"p1",s.generation);assert.equal(s.activePlaceId,"p1");const old=s.generation;s=startPlaceSwitch(s,"p2");assert.equal(commitPlaceSwitch(s,"p1",old).activePlaceId,"p1")});
+await check("password change invalidates local sessions",()=>{const src=readFileSync("apps/api/src/routes/auth-routes.ts","utf8");assert.match(src,/sessionVersion:\{increment:1\}/);assert.match(src,/localSession\.updateMany/);assert.match(src,/mustChangePassword:false/)});
+await check("assistant disable revokes sessions and closes open shift",()=>{const src=readFileSync("apps/api/src/routes/admin-routes.ts","utf8");assert.match(src,/ASSISTANT_DISABLED/);assert.match(src,/PLACE_ACCESS_REVOKED/);assert.match(src,/localSession\.updateMany/);assert.match(src,/workShift\.update/)});
+await check("SQLite enforces one owner and one open shift",()=>{const py=process.platform==="win32"?"python":"python3";execFileSync(py,["tools/sqlite-all-migrations-smoke.py"],{stdio:"inherit"})});
+console.log(`NATIVE_PHASE2_SMOKE ${passed}/8 PASS`);

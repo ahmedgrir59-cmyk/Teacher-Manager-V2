@@ -1,0 +1,56 @@
+{
+  "name": "teacher-manager-v2",
+  "version": "0.6.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build:shared": "npm run build --workspace @teacher-manager/shared",
+    "build:domain": "npm run build --workspace @teacher-manager/domain",
+    "build:api": "npm run build --workspace @teacher-manager/api",
+    "build:web": "npm run build --workspace @teacher-manager/web",
+    "build:desktop": "npm run build --workspace @teacher-manager/desktop",
+    "build": "npm run build:shared && npm run build:domain && npm run build:api && npm run build:control && npm run build:web && npm run build:desktop",
+    "typecheck": "npm run typecheck --workspace @teacher-manager/shared && npm run typecheck --workspace @teacher-manager/domain && npm run typecheck --workspace @teacher-manager/api && npm run typecheck:control && npm run typecheck --workspace @teacher-manager/web && npm run typecheck --workspace @teacher-manager/desktop",
+    "test": "npm run test --workspace @teacher-manager/domain && npm run test --workspace @teacher-manager/api && npm run test:control && npm run test --workspace @teacher-manager/desktop",
+    "db:generate": "npm run db:generate --workspace @teacher-manager/api",
+    "db:migrate:test": "npm run db:migrate:test --workspace @teacher-manager/api",
+    "smoke:native": "node --experimental-strip-types tools/native-foundation-smoke.mjs",
+    "smoke:phase2": "node --experimental-strip-types tools/native-phase2-smoke.mjs",
+    "smoke:phase3": "node --experimental-strip-types tools/native-phase3-smoke.mjs",
+    "verify:foundation": "node tools/verify-foundation.mjs",
+    "verify:phase3": "node tools/windows-phase3-verify.mjs",
+    "test:rust": "cargo test --manifest-path native/security-core/Cargo.toml",
+    "smoke:phase4": "node --experimental-strip-types tools/native-phase4-smoke.mjs",
+    "verify:phase4": "node tools/windows-phase4-verify.mjs",
+    "smoke:phase5": "node --experimental-strip-types tools/native-phase5-smoke.mjs",
+    "verify:phase5": "node tools/windows-phase5-verify.mjs",
+    "build:control": "npm run build --workspace @teacher-manager/control-service",
+    "typecheck:control": "npm run typecheck --workspace @teacher-manager/control-service",
+    "test:control": "npm run test --workspace @teacher-manager/control-service",
+    "db:generate:control": "npm run db:generate --workspace @teacher-manager/control-service",
+    "smoke:phase6": "node --experimental-strip-types tools/native-phase6-smoke.mjs",
+    "verify:phase6": "node tools/windows-phase6-verify.mjs",
+    "db:generate:all": "npm run db:generate && npm run db:generate:control",
+    "db:migrate:control:test": "node tools/control-migrate-test-db.mjs",
+    "audit:release": "node tools/release-audit.mjs && node tools/prisma-static-audit.mjs",
+    "release:windows": "release\\build-windows-release.cmd",
+    "verify:rc-build": "node tools/windows-rc-build-verify.mjs",
+    "control:preflight": "node tools/control-production-preflight.mjs",
+    "control:backup": "node tools/control-db-snapshot.mjs",
+    "control:backup:verify": "node tools/control-db-verify.mjs",
+    "pretest": "npm run build:shared && npm run build:domain"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "typescript": "5.9.3",
+    "vitest": "5.0.0",
+    "electron-builder": "26.0.12"
+  }
+}

@@ -1,0 +1,16 @@
+[package]
+name = "teacher-manager-security-core"
+version = "0.2.0"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "teacher-manager-security-core"
+path = "src/main.rs"
+
+[dependencies]
+ed25519-dalek = { version = "2", features = ["pkcs8", "pem"] }
+base64 = "0.22"
+pem = "3"

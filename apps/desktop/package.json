@@ -1,0 +1,21 @@
+{
+  "name": "@teacher-manager/desktop",
+  "version": "0.6.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/src/main.js",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@teacher-manager/api": "0.6.0",
+    "@teacher-manager/domain": "0.6.0",
+    "@teacher-manager/shared": "0.6.0",
+    "electron": "44.3.0"
+  },
+  "devDependencies": {
+    "vitest": "5.0.0"
+  }
+}

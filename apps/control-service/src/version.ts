@@ -1,0 +1,2 @@
+function parts(v:string){return v.trim().replace(/^v/i,"").split(/[.+-]/).map(x=>/^\d+$/.test(x)?Number(x):x.toLowerCase())}
+export function compareVersions(a:string,b:string){const aa=parts(a),bb=parts(b),n=Math.max(aa.length,bb.length);for(let i=0;i<n;i++){const x=aa[i]??0,y=bb[i]??0;if(x===y)continue;if(typeof x==="number"&&typeof y==="number")return x>y?1:-1;if(typeof x==="number")return 1;if(typeof y==="number")return -1;return String(x).localeCompare(String(y));}return 0;}

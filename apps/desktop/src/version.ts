@@ -1,0 +1,2 @@
+function versionParts(value:string){return value.split(/[.-]/).map(v=>/^\d+$/.test(v)?Number(v):v);}
+export function compareVersions(a:string,b:string){const aa=versionParts(a),bb=versionParts(b),n=Math.max(aa.length,bb.length);for(let i=0;i<n;i++){const x=aa[i]??0,y=bb[i]??0;if(x===y)continue;if(typeof x==="number"&&typeof y==="number")return x>y?1:-1;return String(x).localeCompare(String(y));}return 0;}

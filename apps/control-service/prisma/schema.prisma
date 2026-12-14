@@ -1,0 +1,121 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/client"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("CONTROL_DATABASE_URL")
+}
+
+model License {
+  id                 String   @id
+  status             String   @default("ACTIVE")
+  customerLabel      String?
+  expiresAt          DateTime
+  deviceGeneration   Int      @default(1)
+  activeDeviceId     String?
+  paidStudentSlots   Int      @default(0)
+  graceStudentSlots  Int      @default(10)
+  entitlementVersion Int      @default(1)
+  featuresJson       String   @default("{}")
+  activationCodeHash String?  @unique
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  devices            LicenseDevice[]
+  sessions           ControlSession[]
+  relayMessages      RelayMessage[]
+  audits             AdminAudit[]
+  @@index([status, expiresAt])
+}
+
+model LicenseDevice {
+  id           String   @id @default(uuid())
+  licenseId    String
+  deviceId     String
+  generation   Int
+  status       String   @default("ACTIVE")
+  firstSeenAt  DateTime @default(now())
+  lastSeenAt   DateTime @default(now())
+  revokedAt    DateTime?
+  publicKeyPem String?
+  boundAt      DateTime?
+  license      License @relation(fields: [licenseId], references: [id], onDelete: Cascade)
+  @@unique([licenseId, deviceId])
+  @@index([licenseId, generation, status])
+}
+
+model ControlSession {
+  id               String   @id @default(uuid())
+  licenseId        String
+  deviceId         String
+  deviceGeneration Int
+  processNonce     String
+  appVersion       String
+  issuedAt         DateTime @default(now())
+  expiresAt        DateTime
+  license          License @relation(fields: [licenseId], references: [id], onDelete: Cascade)
+  @@index([licenseId, expiresAt])
+  @@index([deviceId, expiresAt])
+}
+
+model RelayMessage {
+  id              String   @id @default(uuid())
+  licenseId       String
+  deviceId        String
+  eventKey        String
+  localMessageId  String
+  channel         String
+  messageType     String
+  destination     String
+  recipientName   String?
+  title           String?
+  body            String
+  payloadJson     String   @default("{}")
+  contentHash     String
+  status          String   @default("PENDING")
+  attempts        Int      @default(0)
+  availableAt     DateTime @default(now())
+  lockedAt        DateTime?
+  remoteMessageId String?
+  lastError       String?
+  acceptedAt      DateTime?
+  deliveredAt     DateTime?
+  providerStatus  String?
+  providerUpdatedAt DateTime?
+  sensitivePurgedAt DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  license         License @relation(fields: [licenseId], references: [id], onDelete: Cascade)
+  @@unique([licenseId, eventKey])
+  @@index([licenseId, status, availableAt])
+  @@index([deviceId, createdAt])
+}
+
+model UpdateRelease {
+  id              String   @id @default(uuid())
+  version         String
+  platform        String
+  arch            String
+  packageUrl      String
+  packageSha256   String
+  manifestJson    String
+  signatureBase64 String
+  keyId           String
+  mandatory       Boolean  @default(false)
+  minimumVersion  String?
+  publishedAt     DateTime @default(now())
+  active          Boolean  @default(true)
+  @@unique([version, platform, arch])
+  @@index([platform, arch, active, publishedAt])
+}
+
+model AdminAudit {
+  id         String   @id @default(uuid())
+  licenseId  String?
+  action     String
+  detailJson String   @default("{}")
+  createdAt  DateTime @default(now())
+  license    License? @relation(fields: [licenseId], references: [id], onDelete: SetNull)
+  @@index([licenseId, createdAt])
+}
